@@ -1,0 +1,253 @@
+---
+title: "Drawing the Line: A Danish Willingness to Pay Threshold"
+author: 
+  - name: "Niccolò Morgante"
+    affiliation: "NHTA"
+  - name: "Asger Paludan-Müller"
+    affiliation: "NHTA"
+date: "June, 2026"
+---
+
+## Packages and functions
+Necessary R packages and custom functions are loaded
+```{r packages}
+#| include: false
+source("functions.R")
+
+library("tidyverse")
+library("pROC")
+library("lubridate")
+library("reshape2")
+library("formattable")
+library("knitr")
+library("markdown")
+library("scales")
+library("kableExtra")
+library("xtable")
+library("ggbreak")
+library("jtools")
+library("cowplot")
+library("ggstats")
+library("ggeffects")
+library("ggplot2")
+library("scales")
+library("jsonlite") 
+
+options(scipen=999)
+```
+
+## Data
+```{r data}
+
+data_main <- readRDS("data/data.RDS")
+```
+
+
+## Data visualisation
+```{r frequency_ICER}
+icer_plot <- gg_outlier_bin_grouped(x = data_main,
+                      var_name = "icer",
+                      group_var = "decision",
+                      cut_off_floor = NA,
+                      cut_off_ceiling = 2500000,
+                      col = NA,
+                      fill_regular_0 = "#1E4164",      # 0 = red
+                      fill_regular_1 = "#8AB3DC",    # 1 = green
+                      fill_outliers = "#FFB5C1",      # outliers = pink
+                      binwidth = 100000) +
+  labs(
+    x = "ICER (€)",
+    y = "Frequency") +
+  scale_fill_manual(values = c("0" = "#1E4164", "1" = "#8AB3DC", "Outliers" = "#FFB5C1"),
+                   labels = c("0" = "Not recommended", "1" = "Recommended", "Outliers" = "Over €2.5 million"),
+                   name = "Decision") +
+  scale_x_continuous(
+    breaks = c(0, 250000, 500000, 750000, 1000000, 2000000), # Custom breaks
+    labels = scales::dollar_format(prefix = "€", big.mark = ",", decimal.mark = ".")
+    )+
+   scale_y_continuous(labels = scales::label_number(accuracy = 1)) +
+  theme_classic(base_size=10) +
+  theme(
+    legend.position = "bottom",
+      legend.title = element_blank(), # removes all legend titles
+    panel.grid.major= element_line(color = "grey90", size = 0.5),
+    panel.grid.major.x = element_line(color = "grey90", size = 0.5)
+  )
+
+pn_plot <- gg_outlier_bin_grouped(x = data_main,
+                      var_name = "patients",
+                      group_var = "decision",
+                      binwidth = 20,
+                      cut_off_floor = NA,
+                      cut_off_ceiling = 1000,
+                      col = NA,
+                      fill_regular_0 = "#1E4164",      # 
+                      fill_regular_1 = "#8AB3DC",      # 
+                      fill_outliers = "#FFB5C1") +     # 
+  labs(
+    x = "Number of patients",
+    y = "Frequency") +
+  scale_fill_manual(values = c("0" = "#1E4164", "1" = "#8AB3DC", "Outliers" = "#FFB5C1"),
+                   labels = c("0" = "Not recommended", "1" = "Recommended", "Outliers" = "Over 1000 patients"),
+                   name = "Decision") +
+  scale_x_continuous(
+    # breaks = c(0, 500000, 1000000, 1500000, 2000000, 2500000, 3000000), # Custom breaks
+    )+
+   scale_y_continuous(labels = scales::label_number(accuracy = 1)) +
+  theme_classic(base_size=10) +
+  theme(
+    legend.position = "bottom",
+      legend.title = element_blank(), # removes all legend titles
+    panel.grid.major= element_line(color = "grey90", size = 0.5),
+    panel.grid.major.x = element_blank()  # Remove vertical
+  )
+
+combined_plot <- plot_grid(pn_plot, icer_plot, ncol= 1,label_size = 10, label_y = "Frequency")
+print(combined_plot)
+
+# ggsave("Figures/icer_plot.tiff",
+#        plot = icer_plot,
+#        width = 10,
+#        height = 7,
+#        units = "in",
+#        scale = 0.7)
+# ggsave("Figures/pn_plot.tiff",
+#        plot = pn_plot,
+#        width = 10,
+#        height = 7,
+#        units = "in")
+# ggsave("Figures/combined_plot.tiff",
+#        plot = combined_plot,
+#        width = 10,
+#        height = 7,
+#        units = "in")
+```
+
+
+## Primary analysis
+```{r primary analysis}
+#Simplest model  with no covariates. The model looks at the relationship between the binary decision (decision_factor) and the scaled Incremental Cost-Effectiveness Ratio (ICER in 10.000€ = icer_k)
+
+#Logistic regression model with ICER in 10k
+model_basecase <- glm(
+  decision_factor ~ icer_k,  #coefficient represents change in odds per €10,000 increase in the ICER
+  family = binomial(link = "logit"),
+  data = data_main
+  )
+summary(model_basecase)
+
+model_fit_plot <- ggpredict(model_basecase, terms = "icer_k [all]")
+plot(model_fit_plot, show_data = FALSE) +
+  labs(x = "ICER (in €10,000)", y = "P(recommended)")
+
+
+primary_analysis <- calculate_optimal_threshold(model = model_basecase,
+                                                data  = data_main,
+                                                icer_col     = "icer_k",
+                                                decision_col = "decision_factor",
+                                                threshold_method = 0.5) # use "youden" to change cut-off
+
+print(primary_analysis$formatted_TS)
+print(primary_analysis$optimal_threshold)
+
+or_table <- tidy(model_basecase, exponentiate = TRUE, conf.int = TRUE)
+print(or_table)
+
+primary_analysis$logistic_plot +
+  coord_cartesian(ylim = c(0, 0.6), xlim=c(0,300))
+
+print(primary_analysis$logistic_plot)
+plot(primary_analysis$roc_curve,
+     main        = "ROC Curve",
+     xlab        = "False Positive Rate",
+     ylab        = "True Positive Rate",
+     print.auc   = TRUE,
+     legacy.axes = TRUE,
+     axes        = FALSE)
+
+# png("Figures/roc_curve.png", width = 1800, height = 1800, res = 300)
+# plot(primary_analysis$roc_curve,
+#      main        = "ROC Curve",
+#      xlab        = "False Positive Rate",
+#      ylab        = "True Positive Rate",
+#      print.auc   = TRUE,
+#      legacy.axes = TRUE,
+#      axes        = FALSE)
+# dev.off()
+```
+
+
+##Secondary analysis
+```{r secondary}
+#Create logistic regression model with scaled ICER
+model_secondary <- glm(
+  decision_factor ~  costs_k + qalys + oncology + evidence + attempt + patients,  #Now coefficient represents change per €10,000  #how to capture year
+  family = binomial(link = "logit"),
+  data = data_main
+  )
+summary(model_secondary)
+
+preds <- ggpredict(model_secondary)
+plot(preds)  
+
+forest_plot <- ggcoef_table(
+  model_secondary, exponentiate = TRUE,
+  variable_labels = c(costs_k = "Incremental costs (€10,000)", qalys = "Incremental QALYs",
+                      oncology = "Oncology flag", evidence = "Type of evidence",
+                      patients = "Number of patients", attempt = "Attempt"),
+  term_labels = c(evidencehead_to_head_trial = "Head-to-head trial", evidenceitc = "ITC",
+                  attemptinitial = "First submission", attemptreassessment = "Reassessment"),
+  table_stat = c("estimate", "ci"),
+table_stat_label = list(
+  estimate  = scales::label_number(accuracy = 0.01),
+  conf.low  = scales::label_number(accuracy = 0.01),
+  conf.high = scales::label_number(accuracy = 0.01)
+),
+  table_widths = c(3, 2),
+  colour = "significance" ,
+  shape = NULL
+)
+forest_plot[[1]] <- forest_plot[[1]] +
+  ggplot2::scale_colour_manual(
+    values = c("#ffb5c1", "#96c5ca") # apply custom color to the forest plot
+  )
+# forest_plot[[1]] <- forest_plot[[1]] +
+#   ggplot2::scale_x_continuous() # turns x axis visualisation back to the normal scale
+forest_plot[[1]] <- forest_plot[[1]] +
+  ggplot2::theme(
+    legend.text     = ggplot2::element_text(size = 7),
+    legend.title    = ggplot2::element_blank(),
+    legend.key.size = ggplot2::unit(0.4, "lines"),
+    legend.spacing  = ggplot2::unit(2, "pt"),
+    legend.margin   = ggplot2::margin(0, 0, 0, 0)
+  )
+
+print(forest_plot)
+# ggsave("Figures/forest_plot.tiff",
+#        plot = forest_plot,
+#        width = 28,
+#        height = 12,
+#        units = "cm")
+
+
+newdata <- data.frame(
+  costs_k    = 102769/10000,      #on the SAME scale as the model
+  qalys    = 0.36,
+  oncology = "Non-oncology",       #match the type/levels used in fitting (see note below)
+  evidence = "itc",
+  attempt  = "initial",
+  patients = 650
+)
+#Predicted probability of decision_factor == 1
+predict(model_secondary, newdata = newdata, type = "response")
+
+quantile(data_main$patients, probs = c(.25, .5, .75), na.rm = TRUE)
+```
+
+## Prediction tool
+```{r}
+# coefs <- coef(model_secondary)
+# write_json(as.list(coefs), "docs/coefs.json", digits = 10, auto_unbox = TRUE)
+```
+
+

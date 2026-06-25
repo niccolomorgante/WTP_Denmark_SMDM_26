@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Reimbursement Probability Calculator — Danish WTP Threshold</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --navy: #0B1F33;
+    --paper: #F7F5F0;
+    --teal: #2E6F95;
+    --teal-deep: #20536f;
+    --terracotta: #C75D45;
+    --sage: #5C8A6E;
+    --warm-grey: #9B9488;
+    --line: #DEDAD0;
+    --card: #FFFFFF;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--navy);
+    font-family: 'Inter', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+    padding: 48px 20px 64px;
+  }
+
+  .wrap {
+    max-width: 620px;
+    margin: 0 auto;
+  }
+
+  .eyebrow {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--teal-deep);
+    margin: 0 0 10px;
+  }
+
+  h1 {
+    font-family: 'Source Serif 4', serif;
+    font-weight: 600;
+    font-size: 30px;
+    line-height: 1.2;
+    margin: 0 0 8px;
+    letter-spacing: -0.01em;
+  }
+
+  .subtitle {
+    font-size: 14.5px;
+    color: #5A5448;
+    line-height: 1.55;
+    margin: 0 0 32px;
+    max-width: 520px;
+  }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 32px;
+  }
+
+  .section-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10.5px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--warm-grey);
+    margin: 0 0 18px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px 16px;
+  }
+
+  .field { display: flex; flex-direction: column; }
+  .field.full { grid-column: 1 / -1; }
+
+  label {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--navy);
+    margin-bottom: 6px;
+  }
+
+  label .unit {
+    color: var(--warm-grey);
+    font-weight: 400;
+    font-size: 11.5px;
+  }
+
+  input[type="number"], select {
+    font-family: 'Inter', sans-serif;
+    font-size: 14px;
+    color: var(--navy);
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    padding: 9px 10px;
+    width: 100%;
+    transition: border-color 0.15s ease;
+  }
+
+  input[type="number"]:focus, select:focus {
+    outline: none;
+    border-color: var(--teal);
+    box-shadow: 0 0 0 3px rgba(46, 111, 149, 0.12);
+  }
+
+  select { appearance: none; cursor: pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%239B9488'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    padding-right: 28px;
+  }
+
+  button {
+    font-family: 'Inter', sans-serif;
+    font-weight: 600;
+    font-size: 13.5px;
+    letter-spacing: 0.01em;
+    color: #fff;
+    background: var(--navy);
+    border: none;
+    border-radius: 3px;
+    padding: 13px 22px;
+    width: 100%;
+    margin-top: 26px;
+    cursor: pointer;
+    transition: background 0.15s ease;
+  }
+
+  button:hover { background: var(--teal-deep); }
+  button:active { transform: translateY(1px); }
+
+  .result {
+    margin-top: 28px;
+    border-top: 1px solid var(--line);
+    padding-top: 24px;
+    display: none;
+  }
+
+  .result.visible { display: block; }
+
+  .result-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10.5px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--warm-grey);
+    margin: 0 0 10px;
+  }
+
+  .result-row {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    margin-bottom: 14px;
+  }
+
+  .result-number {
+    font-family: 'IBM Plex Mono', monospace;
+    font-weight: 600;
+    font-size: 42px;
+    line-height: 1;
+    color: var(--navy);
+  }
+
+  .result-tag {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    font-weight: 600;
+    padding: 4px 9px;
+    border-radius: 3px;
+  }
+
+  .result-tag.pos { background: rgba(92, 138, 110, 0.13); color: var(--sage); }
+  .result-tag.neg { background: rgba(199, 93, 69, 0.13); color: var(--terracotta); }
+
+  .bar-track {
+    position: relative;
+    height: 6px;
+    background: var(--line);
+    border-radius: 3px;
+    margin-bottom: 8px;
+  }
+
+  .bar-fill {
+    position: absolute;
+    left: 0; top: 0; height: 100%;
+    border-radius: 3px;
+    background: var(--teal);
+    transition: width 0.35s ease;
+  }
+
+  .bar-caption {
+    display: flex;
+    justify-content: space-between;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    color: var(--warm-grey);
+  }
+
+  footer {
+    margin-top: 22px;
+    font-size: 12px;
+    color: var(--warm-grey);
+    text-align: center;
+    line-height: 1.6;
+  }
+
+  footer a { color: var(--teal-deep); text-decoration: none; border-bottom: 1px solid var(--line); }
+  footer a:hover { border-bottom-color: var(--teal-deep); }
+
+  @media (max-width: 480px) {
+    .grid { grid-template-columns: 1fr; }
+    h1 { font-size: 25px; }
+    .result-number { font-size: 34px; }
+    .card { padding: 24px 20px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <p class="eyebrow">· Reimbursement model</p>
+  <h1>Drawing the Line: Predicted Reimbursement Probability</h1>
+  <p class="subtitle">Enter your input to see the predicted probability of a positive recommendation in Denmark</p>
+
+  <div class="card">
+    <p class="section-label">Submission characteristics</p>
+
+    <div class="grid">
+      <div class="field">
+        <label for="costs_k">Incremental costs <span class="unit">(€)</span></label>
+        <input type="number" id="costs_k" value="154095">
+      </div>
+
+      <div class="field">
+        <label for="qalys">Incremental QALYs</label>
+        <input type="number" id="qalys" value="3.56" step="0.01">
+      </div>
+
+      <div class="field">
+        <label for="patients">Treated patients in Year 5</label>
+        <select id="patients">
+          <option value="10">0–25 patients</option>
+          <option value="35">25–55 patients</option>
+          <option value="75" selected>55–115 patients</option>
+          <option value="202">115+ patients</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="attempt">Submission attempt</label>
+        <select id="attempt">
+          <option value="initial">First submission</option>
+          <option value="reassessment">Reassessment</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="oncology">Indication</label>
+        <select id="oncology">
+          <option value="Oncology">Oncology</option>
+          <option value="Non-oncology">Non-oncology</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="evidence">Evidence base</label>
+        <select id="evidence">
+          <option value="itc">Indirect treatment comparison</option>
+          <option value="other">Head-to-head trial</option>
+        </select>
+      </div>
+    </div>
+
+    <button id="predict-btn">Calculate probability</button>
+
+    <div class="result" id="result-block">
+      <p class="result-label">Predicted outcome</p>
+      <div class="result-row">
+        <span class="result-number" id="result-number">—</span>
+        <span class="result-tag" id="result-tag">—</span>
+      </div>
+      <div class="bar-track">
+        <div class="bar-fill" id="bar-fill" style="width:0%"></div>
+      </div>
+      <div class="bar-caption"><span>0%</span><span>50%</span><span>100%</span></div>
+    </div>
+  </div>
+
+  <footer>
+    Coefficients from the secondary logistic regression model · 118 Medicinrådet assessments<br>
+    <a href="https://github.com/niccolomorgante/Danish_WTP_SMDM_26" target="_blank">View the full analysis on GitHub →</a>
+  </footer>
+
+</div>
+
+<script src="calculator.js"></script>
+</body>
+</html>
